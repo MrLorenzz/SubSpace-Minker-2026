@@ -1,8 +1,8 @@
-# SubSpace Minker V1
+# SubSpace Minker v1.5
 
 ## Overview
 
-SubSpace Minker V1 is a browser extension designed for language learners who consume content with subtitles. It detects and highlights unknown words in subtitles rendered by ASB Player (on YouTube, Jellyfin, and other platforms), allowing users to build vocabulary by marking words as "known" or "ignored". The extension supports multiple languages (English and Italian) with separate word databases for each.
+SubSpace Minker v1.5 is a browser extension designed for language learners who consume content with subtitles. It detects and highlights unknown words in subtitles rendered by ASB Player (on YouTube, Jellyfin, and other platforms), allowing users to build vocabulary by marking words as "known" or "ignored". The extension supports multiple languages (English and Italian) with separate word databases for each.
 
 Key capabilities:
 - Real-time detection of words in ASB Player subtitles

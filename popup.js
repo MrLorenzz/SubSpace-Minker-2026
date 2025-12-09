@@ -1,4 +1,4 @@
-// Popup script for SubSpace Minker V1
+// Popup script for SubSpace Minker v1.5
 class PopupController {
   constructor() {
     this.currentLanguage = null;

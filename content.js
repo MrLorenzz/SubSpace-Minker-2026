@@ -1,5 +1,5 @@
 
-// Content script for SubSpace Minker V1
+// Content script for SubSpace Minker v1.5
 class SubSpaceMinker {
   constructor() {
     this.observer = null;

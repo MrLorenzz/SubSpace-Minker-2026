@@ -1,6 +1,6 @@
-// Background script for SubSpace Minker V1
+// Background script for SubSpace Minker v1.5
 chrome.runtime.onInstalled.addListener(() => {
-  console.log('SubSpace Minker V1 installed');
+  console.log('SubSpace Minker v1.5 installed');
 });
 
 // Handle messages from content script and popup
