@@ -1,5 +1,6 @@
 
 // Storage abstraction for managing words by language using Chrome Extension Storage
+// Uses chunked storage to overcome Chrome's 8KB per-item limit
 class WordStorage {
   static LANGUAGES = {
     EN: 'english',
@@ -16,6 +17,84 @@ class WordStorage {
     WEB_MODE_ENABLED: 'subspace_web_mode_enabled'
   };
 
+  static CHUNK_SIZE = 500; // Words per chunk to stay under 8KB limit
+
+  // Helper: Get all chunk keys for a base key
+  static async getChunkKeys(baseKey) {
+    const allKeys = await chrome.storage.local.get(null);
+    const chunkKeys = Object.keys(allKeys).filter(key => 
+      key === baseKey || key.startsWith(baseKey + '_chunk_')
+    );
+    return chunkKeys.sort((a, b) => {
+      const numA = a.includes('_chunk_') ? parseInt(a.split('_chunk_')[1]) : 0;
+      const numB = b.includes('_chunk_') ? parseInt(b.split('_chunk_')[1]) : 0;
+      return numA - numB;
+    });
+  }
+
+  // Helper: Get all words from chunked storage
+  static async getChunkedWords(baseKey) {
+    try {
+      const chunkKeys = await this.getChunkKeys(baseKey);
+      if (chunkKeys.length === 0) return [];
+      
+      const result = await chrome.storage.local.get(chunkKeys);
+      let allWords = [];
+      
+      for (const key of chunkKeys) {
+        const words = result[key];
+        if (Array.isArray(words)) {
+          allWords = allWords.concat(words);
+        }
+      }
+      
+      return allWords;
+    } catch (error) {
+      console.error('Error getting chunked words:', error);
+      return [];
+    }
+  }
+
+  // Helper: Save words in chunks
+  static async setChunkedWords(baseKey, words) {
+    try {
+      // First, clear old chunks
+      const oldChunkKeys = await this.getChunkKeys(baseKey);
+      if (oldChunkKeys.length > 0) {
+        await chrome.storage.local.remove(oldChunkKeys);
+      }
+      
+      // Split words into chunks
+      const chunks = [];
+      for (let i = 0; i < words.length; i += this.CHUNK_SIZE) {
+        chunks.push(words.slice(i, i + this.CHUNK_SIZE));
+      }
+      
+      // Save each chunk
+      const saveData = {};
+      if (chunks.length === 0) {
+        saveData[baseKey] = [];
+      } else if (chunks.length === 1) {
+        saveData[baseKey] = chunks[0];
+      } else {
+        for (let i = 0; i < chunks.length; i++) {
+          const key = i === 0 ? baseKey : `${baseKey}_chunk_${i}`;
+          saveData[key] = chunks[i];
+        }
+      }
+      
+      await chrome.storage.local.set(saveData);
+      
+      // Also sync to localStorage for content script
+      localStorage.setItem(baseKey, JSON.stringify(words));
+      
+      return true;
+    } catch (error) {
+      console.error('Error setting chunked words:', error);
+      return false;
+    }
+  }
+
   // Get current active language
   static async getCurrentLanguage() {
     try {
@@ -29,7 +108,6 @@ class WordStorage {
 
   // Get current active language synchronously (fallback for content script)
   static getCurrentLanguageSync() {
-    // For content script compatibility, try localStorage first
     try {
       return localStorage.getItem(this.STORAGE_KEYS.CURRENT_LANGUAGE) || this.LANGUAGES.EN;
     } catch (error) {
@@ -43,7 +121,6 @@ class WordStorage {
       await chrome.storage.local.set({
         [this.STORAGE_KEYS.CURRENT_LANGUAGE]: language
       });
-      // Also set in localStorage for content script compatibility
       localStorage.setItem(this.STORAGE_KEYS.CURRENT_LANGUAGE, language);
     } catch (error) {
       console.error('Error setting current language:', error);
@@ -78,7 +155,6 @@ class WordStorage {
       await chrome.storage.local.set({
         [this.STORAGE_KEYS.EXTENSION_ENABLED]: enabled
       });
-      // Also set in localStorage for content script compatibility
       localStorage.setItem(this.STORAGE_KEYS.EXTENSION_ENABLED, enabled.toString());
     } catch (error) {
       console.error('Error setting extension enabled state:', error);
@@ -113,7 +189,6 @@ class WordStorage {
       await chrome.storage.local.set({
         [this.STORAGE_KEYS.WEB_MODE_ENABLED]: enabled
       });
-      // Also set in localStorage for content script compatibility
       localStorage.setItem(this.STORAGE_KEYS.WEB_MODE_ENABLED, enabled.toString());
     } catch (error) {
       console.error('Error setting web mode enabled state:', error);
@@ -128,8 +203,7 @@ class WordStorage {
         this.STORAGE_KEYS.KNOWN_WORDS_IT : 
         this.STORAGE_KEYS.KNOWN_WORDS_EN;
       
-      const result = await chrome.storage.local.get([key]);
-      return result[key] || [];
+      return await this.getChunkedWords(key);
     } catch (error) {
       console.error('Error getting known words:', error);
       return [];
@@ -160,8 +234,7 @@ class WordStorage {
         this.STORAGE_KEYS.IGNORED_WORDS_IT : 
         this.STORAGE_KEYS.IGNORED_WORDS_EN;
       
-      const result = await chrome.storage.local.get([key]);
-      return result[key] || [];
+      return await this.getChunkedWords(key);
     } catch (error) {
       console.error('Error getting ignored words:', error);
       return [];
@@ -197,12 +270,7 @@ class WordStorage {
           this.STORAGE_KEYS.KNOWN_WORDS_IT : 
           this.STORAGE_KEYS.KNOWN_WORDS_EN;
         
-        await chrome.storage.local.set({
-          [key]: knownWords
-        });
-        
-        // Also sync to localStorage for content script
-        localStorage.setItem(key, JSON.stringify(knownWords));
+        await this.setChunkedWords(key, knownWords);
       }
 
       // Remove from ignored if it was there
@@ -225,18 +293,65 @@ class WordStorage {
           this.STORAGE_KEYS.IGNORED_WORDS_IT : 
           this.STORAGE_KEYS.IGNORED_WORDS_EN;
         
-        await chrome.storage.local.set({
-          [key]: ignoredWords
-        });
-        
-        // Also sync to localStorage for content script
-        localStorage.setItem(key, JSON.stringify(ignoredWords));
+        await this.setChunkedWords(key, ignoredWords);
       }
 
       // Remove from known if it was there
       await this.removeKnownWord(word, lang);
     } catch (error) {
       console.error('Error adding ignored word:', error);
+    }
+  }
+
+  // BULK: Add multiple known words at once (much faster for imports)
+  static async bulkAddKnownWords(words, language) {
+    try {
+      const currentWords = await this.getKnownWords(language);
+      const currentSet = new Set(currentWords);
+      
+      // Normalize and deduplicate
+      const newWords = words
+        .map(w => w.toLowerCase().trim())
+        .filter(w => w.length > 0 && !currentSet.has(w));
+      
+      if (newWords.length === 0) return 0;
+      
+      const mergedWords = [...currentWords, ...newWords];
+      const key = language === this.LANGUAGES.IT ? 
+        this.STORAGE_KEYS.KNOWN_WORDS_IT : 
+        this.STORAGE_KEYS.KNOWN_WORDS_EN;
+      
+      await this.setChunkedWords(key, mergedWords);
+      return newWords.length;
+    } catch (error) {
+      console.error('Error bulk adding known words:', error);
+      return 0;
+    }
+  }
+
+  // BULK: Add multiple ignored words at once (much faster for imports)
+  static async bulkAddIgnoredWords(words, language) {
+    try {
+      const currentWords = await this.getIgnoredWords(language);
+      const currentSet = new Set(currentWords);
+      
+      // Normalize and deduplicate
+      const newWords = words
+        .map(w => w.toLowerCase().trim())
+        .filter(w => w.length > 0 && !currentSet.has(w));
+      
+      if (newWords.length === 0) return 0;
+      
+      const mergedWords = [...currentWords, ...newWords];
+      const key = language === this.LANGUAGES.IT ? 
+        this.STORAGE_KEYS.IGNORED_WORDS_IT : 
+        this.STORAGE_KEYS.IGNORED_WORDS_EN;
+      
+      await this.setChunkedWords(key, mergedWords);
+      return newWords.length;
+    } catch (error) {
+      console.error('Error bulk adding ignored words:', error);
+      return 0;
     }
   }
 
@@ -254,12 +369,7 @@ class WordStorage {
           this.STORAGE_KEYS.KNOWN_WORDS_IT : 
           this.STORAGE_KEYS.KNOWN_WORDS_EN;
         
-        await chrome.storage.local.set({
-          [key]: knownWords
-        });
-        
-        // Also sync to localStorage for content script
-        localStorage.setItem(key, JSON.stringify(knownWords));
+        await this.setChunkedWords(key, knownWords);
       }
     } catch (error) {
       console.error('Error removing known word:', error);
@@ -280,12 +390,7 @@ class WordStorage {
           this.STORAGE_KEYS.IGNORED_WORDS_IT : 
           this.STORAGE_KEYS.IGNORED_WORDS_EN;
         
-        await chrome.storage.local.set({
-          [key]: ignoredWords
-        });
-        
-        // Also sync to localStorage for content script
-        localStorage.setItem(key, JSON.stringify(ignoredWords));
+        await this.setChunkedWords(key, ignoredWords);
       }
     } catch (error) {
       console.error('Error removing ignored word:', error);
@@ -324,12 +429,7 @@ class WordStorage {
         this.STORAGE_KEYS.KNOWN_WORDS_IT : 
         this.STORAGE_KEYS.KNOWN_WORDS_EN;
       
-      await chrome.storage.local.set({
-        [key]: []
-      });
-      
-      // Also sync to localStorage
-      localStorage.setItem(key, JSON.stringify([]));
+      await this.setChunkedWords(key, []);
     } catch (error) {
       console.error('Error clearing known words:', error);
     }
@@ -343,12 +443,7 @@ class WordStorage {
         this.STORAGE_KEYS.IGNORED_WORDS_IT : 
         this.STORAGE_KEYS.IGNORED_WORDS_EN;
       
-      await chrome.storage.local.set({
-        [key]: []
-      });
-      
-      // Also sync to localStorage
-      localStorage.setItem(key, JSON.stringify([]));
+      await this.setChunkedWords(key, []);
     } catch (error) {
       console.error('Error clearing ignored words:', error);
     }
@@ -363,15 +458,32 @@ class WordStorage {
   // Sync data from chrome.storage to localStorage (for content script)
   static async syncToLocalStorage() {
     try {
-      const allData = await chrome.storage.local.get(null);
-      for (const [key, value] of Object.entries(allData)) {
-        if (key.startsWith('subspace_')) {
-          if (Array.isArray(value)) {
-            localStorage.setItem(key, JSON.stringify(value));
-          } else {
-            localStorage.setItem(key, value.toString());
-          }
-        }
+      // Sync known words for both languages
+      const knownEN = await this.getKnownWords(this.LANGUAGES.EN);
+      const knownIT = await this.getKnownWords(this.LANGUAGES.IT);
+      const ignoredEN = await this.getIgnoredWords(this.LANGUAGES.EN);
+      const ignoredIT = await this.getIgnoredWords(this.LANGUAGES.IT);
+      
+      localStorage.setItem(this.STORAGE_KEYS.KNOWN_WORDS_EN, JSON.stringify(knownEN));
+      localStorage.setItem(this.STORAGE_KEYS.KNOWN_WORDS_IT, JSON.stringify(knownIT));
+      localStorage.setItem(this.STORAGE_KEYS.IGNORED_WORDS_EN, JSON.stringify(ignoredEN));
+      localStorage.setItem(this.STORAGE_KEYS.IGNORED_WORDS_IT, JSON.stringify(ignoredIT));
+      
+      // Sync other settings
+      const result = await chrome.storage.local.get([
+        this.STORAGE_KEYS.CURRENT_LANGUAGE,
+        this.STORAGE_KEYS.EXTENSION_ENABLED,
+        this.STORAGE_KEYS.WEB_MODE_ENABLED
+      ]);
+      
+      if (result[this.STORAGE_KEYS.CURRENT_LANGUAGE]) {
+        localStorage.setItem(this.STORAGE_KEYS.CURRENT_LANGUAGE, result[this.STORAGE_KEYS.CURRENT_LANGUAGE]);
+      }
+      if (result[this.STORAGE_KEYS.EXTENSION_ENABLED] !== undefined) {
+        localStorage.setItem(this.STORAGE_KEYS.EXTENSION_ENABLED, result[this.STORAGE_KEYS.EXTENSION_ENABLED].toString());
+      }
+      if (result[this.STORAGE_KEYS.WEB_MODE_ENABLED] !== undefined) {
+        localStorage.setItem(this.STORAGE_KEYS.WEB_MODE_ENABLED, result[this.STORAGE_KEYS.WEB_MODE_ENABLED].toString());
       }
     } catch (error) {
       console.error('Error syncing to localStorage:', error);

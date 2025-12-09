@@ -356,65 +356,54 @@ class PopupController {
 
       let importedCount = 0;
 
+      // Collect all words to import by category
+      let knownEnglish = [];
+      let knownItalian = [];
+      let ignoredEnglish = [];
+      let ignoredItalian = [];
+
       // Format 1: New SubSpace Minker v1.5 format (flat structure)
       if (importData.known_words_english && Array.isArray(importData.known_words_english)) {
-        for (const word of importData.known_words_english) {
-          await WordStorage.addKnownWord(word, WordStorage.LANGUAGES.EN);
-          importedCount++;
-        }
+        knownEnglish = knownEnglish.concat(importData.known_words_english);
       }
-
       if (importData.known_words_italian && Array.isArray(importData.known_words_italian)) {
-        for (const word of importData.known_words_italian) {
-          await WordStorage.addKnownWord(word, WordStorage.LANGUAGES.IT);
-          importedCount++;
-        }
+        knownItalian = knownItalian.concat(importData.known_words_italian);
       }
-
       if (importData.ignored_words_english && Array.isArray(importData.ignored_words_english)) {
-        for (const word of importData.ignored_words_english) {
-          await WordStorage.addIgnoredWord(word, WordStorage.LANGUAGES.EN);
-          importedCount++;
-        }
+        ignoredEnglish = ignoredEnglish.concat(importData.ignored_words_english);
       }
-
       if (importData.ignored_words_italian && Array.isArray(importData.ignored_words_italian)) {
-        for (const word of importData.ignored_words_italian) {
-          await WordStorage.addIgnoredWord(word, WordStorage.LANGUAGES.IT);
-          importedCount++;
-        }
+        ignoredItalian = ignoredItalian.concat(importData.ignored_words_italian);
       }
 
       // Format 2: Legacy backup format (nested structure with "words" object)
       if (importData.words) {
-        // English known words
         if (importData.words.english?.known && Array.isArray(importData.words.english.known)) {
-          for (const word of importData.words.english.known) {
-            await WordStorage.addKnownWord(word, WordStorage.LANGUAGES.EN);
-            importedCount++;
-          }
+          knownEnglish = knownEnglish.concat(importData.words.english.known);
         }
-        // English ignored words
         if (importData.words.english?.ignored && Array.isArray(importData.words.english.ignored)) {
-          for (const word of importData.words.english.ignored) {
-            await WordStorage.addIgnoredWord(word, WordStorage.LANGUAGES.EN);
-            importedCount++;
-          }
+          ignoredEnglish = ignoredEnglish.concat(importData.words.english.ignored);
         }
-        // Italian known words
         if (importData.words.italian?.known && Array.isArray(importData.words.italian.known)) {
-          for (const word of importData.words.italian.known) {
-            await WordStorage.addKnownWord(word, WordStorage.LANGUAGES.IT);
-            importedCount++;
-          }
+          knownItalian = knownItalian.concat(importData.words.italian.known);
         }
-        // Italian ignored words
         if (importData.words.italian?.ignored && Array.isArray(importData.words.italian.ignored)) {
-          for (const word of importData.words.italian.ignored) {
-            await WordStorage.addIgnoredWord(word, WordStorage.LANGUAGES.IT);
-            importedCount++;
-          }
+          ignoredItalian = ignoredItalian.concat(importData.words.italian.ignored);
         }
+      }
+
+      // Bulk import all words at once (much faster!)
+      if (knownEnglish.length > 0) {
+        importedCount += await WordStorage.bulkAddKnownWords(knownEnglish, WordStorage.LANGUAGES.EN);
+      }
+      if (knownItalian.length > 0) {
+        importedCount += await WordStorage.bulkAddKnownWords(knownItalian, WordStorage.LANGUAGES.IT);
+      }
+      if (ignoredEnglish.length > 0) {
+        importedCount += await WordStorage.bulkAddIgnoredWords(ignoredEnglish, WordStorage.LANGUAGES.EN);
+      }
+      if (ignoredItalian.length > 0) {
+        importedCount += await WordStorage.bulkAddIgnoredWords(ignoredItalian, WordStorage.LANGUAGES.IT);
       }
 
       this.loadWordLists();
