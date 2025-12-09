@@ -356,6 +356,7 @@ class PopupController {
 
       let importedCount = 0;
 
+      // Format 1: New SubSpace Minker v1.5 format (flat structure)
       if (importData.known_words_english && Array.isArray(importData.known_words_english)) {
         for (const word of importData.known_words_english) {
           await WordStorage.addKnownWord(word, WordStorage.LANGUAGES.EN);
@@ -381,6 +382,38 @@ class PopupController {
         for (const word of importData.ignored_words_italian) {
           await WordStorage.addIgnoredWord(word, WordStorage.LANGUAGES.IT);
           importedCount++;
+        }
+      }
+
+      // Format 2: Legacy backup format (nested structure with "words" object)
+      if (importData.words) {
+        // English known words
+        if (importData.words.english?.known && Array.isArray(importData.words.english.known)) {
+          for (const word of importData.words.english.known) {
+            await WordStorage.addKnownWord(word, WordStorage.LANGUAGES.EN);
+            importedCount++;
+          }
+        }
+        // English ignored words
+        if (importData.words.english?.ignored && Array.isArray(importData.words.english.ignored)) {
+          for (const word of importData.words.english.ignored) {
+            await WordStorage.addIgnoredWord(word, WordStorage.LANGUAGES.EN);
+            importedCount++;
+          }
+        }
+        // Italian known words
+        if (importData.words.italian?.known && Array.isArray(importData.words.italian.known)) {
+          for (const word of importData.words.italian.known) {
+            await WordStorage.addKnownWord(word, WordStorage.LANGUAGES.IT);
+            importedCount++;
+          }
+        }
+        // Italian ignored words
+        if (importData.words.italian?.ignored && Array.isArray(importData.words.italian.ignored)) {
+          for (const word of importData.words.italian.ignored) {
+            await WordStorage.addIgnoredWord(word, WordStorage.LANGUAGES.IT);
+            importedCount++;
+          }
         }
       }
 
