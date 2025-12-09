@@ -112,6 +112,20 @@ class PopupController {
     document.getElementById('clearItalian').addEventListener('click', () => {
       this.clearAllWords('italian');
     });
+
+    // Export button
+    document.getElementById('exportBtn').addEventListener('click', () => {
+      this.exportWords();
+    });
+
+    // Import button and file input
+    document.getElementById('importBtn').addEventListener('click', () => {
+      document.getElementById('importFileInput').click();
+    });
+
+    document.getElementById('importFileInput').addEventListener('change', (e) => {
+      this.importWords(e);
+    });
   }
 
   updateUI() {
@@ -290,6 +304,107 @@ class PopupController {
         });
       }
     }
+  }
+
+  async exportWords() {
+    try {
+      const knownWordsEnglish = await WordStorage.getKnownWords(WordStorage.LANGUAGES.EN);
+      const knownWordsItalian = await WordStorage.getKnownWords(WordStorage.LANGUAGES.IT);
+      const ignoredWordsEnglish = await WordStorage.getIgnoredWords(WordStorage.LANGUAGES.EN);
+      const ignoredWordsItalian = await WordStorage.getIgnoredWords(WordStorage.LANGUAGES.IT);
+
+      const exportData = {
+        version: "1.0",
+        exportDate: new Date().toISOString(),
+        known_words_english: knownWordsEnglish,
+        known_words_italian: knownWordsItalian,
+        ignored_words_english: ignoredWordsEnglish,
+        ignored_words_italian: ignoredWordsItalian
+      };
+
+      const jsonString = JSON.stringify(exportData, null, 2);
+      const blob = new Blob([jsonString], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `subspace-minker-words-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      console.log('Words exported successfully');
+    } catch (error) {
+      console.error('Error exporting words:', error);
+      alert('Error exporting words. Please try again.');
+    }
+  }
+
+  async importWords(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const importData = JSON.parse(text);
+
+      if (!confirm('This will merge the imported words with your existing words. Continue?')) {
+        event.target.value = '';
+        return;
+      }
+
+      let importedCount = 0;
+
+      if (importData.known_words_english && Array.isArray(importData.known_words_english)) {
+        for (const word of importData.known_words_english) {
+          await WordStorage.addKnownWord(word, WordStorage.LANGUAGES.EN);
+          importedCount++;
+        }
+      }
+
+      if (importData.known_words_italian && Array.isArray(importData.known_words_italian)) {
+        for (const word of importData.known_words_italian) {
+          await WordStorage.addKnownWord(word, WordStorage.LANGUAGES.IT);
+          importedCount++;
+        }
+      }
+
+      if (importData.ignored_words_english && Array.isArray(importData.ignored_words_english)) {
+        for (const word of importData.ignored_words_english) {
+          await WordStorage.addIgnoredWord(word, WordStorage.LANGUAGES.EN);
+          importedCount++;
+        }
+      }
+
+      if (importData.ignored_words_italian && Array.isArray(importData.ignored_words_italian)) {
+        for (const word of importData.ignored_words_italian) {
+          await WordStorage.addIgnoredWord(word, WordStorage.LANGUAGES.IT);
+          importedCount++;
+        }
+      }
+
+      this.loadWordLists();
+
+      chrome.tabs.query({active: true, currentWindow: true}, (tabs) => {
+        if (tabs[0]) {
+          chrome.tabs.sendMessage(tabs[0].id, {
+            type: 'LANGUAGE_CHANGED',
+            language: this.currentLanguage
+          }).catch((error) => {
+            console.log('Could not send message to content script:', error);
+          });
+        }
+      });
+
+      alert(`Successfully imported ${importedCount} words!`);
+      console.log(`Words imported successfully: ${importedCount} words`);
+    } catch (error) {
+      console.error('Error importing words:', error);
+      alert('Error importing words. Please make sure the file is a valid JSON file.');
+    }
+
+    event.target.value = '';
   }
 }
 
