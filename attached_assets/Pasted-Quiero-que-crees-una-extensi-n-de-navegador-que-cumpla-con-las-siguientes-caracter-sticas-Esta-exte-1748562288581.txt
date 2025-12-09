@@ -1,0 +1,51 @@
+Quiero que crees una extensión de navegador que cumpla con las siguientes características. Esta extensión está orientada a estudiantes de idiomas que consumen contenido con subtítulos (especialmente subtítulos externos usando ASB Player). La extensión debe llamarse: “SubSpace Minker V1”
+
+1. **🔍 DETECCIÓN DE PALABRAS EN SUBTÍTULOS**
+    
+    Debe detectar palabras dentro de los subtítulos renderizados por la extensión ASB Player. Estos subtítulos pueden provenir de YouTube o de otras plataformas, cargados en formato `.srt`. En cuanto ASB Player, este renderiza los subtítulos en el DOM dentro de un contenedor con la clase `.asbplayer-subtitles`, generalmente en elementos `<span>` o `<p>`. La extensión debe interactuar solo con ese contenido, no con el resto del sitio.
+    
+2. 🖍 SUBRAYADO INTELIGENTE: 
+- Debe subrayar en rojo (#b22222) todas las palabras "desconocidas".
+- Las palabras ya conocidas o ignoradas no deben subrayarse.
+- El subrayado se logra agregando clases `.unknown-word` y `.known-word` con estilos definidos en `popup.css`.
+1. 💾 BASE DE DATOS Y GUARDADO: 
+- Las palabras se deben guardar usando `localStorage`, separadas por idioma. Deberá tener una base de datos donde guarde las palabras en Italiano y otras en Inglés. (El modo de selección de qué base de datos corresponde lo explico en el paso siguiente de “gestión de idiomas”)
+- Al hacer Click Derecho (o clic derecho si es más fácil) sobre una palabra subrayada, debe abrirse un popup contextual con dos botones:
+    - `Known` → Guarda la palabra como conocida y remueve el subrayado.
+    - `Ignored` → Marca la palabra como ignorada (sin guardarla) y remueve el subrayado.
+- Si la palabra ya está guardada como conocida, el botón cambia a `Unknow` (opcional).
+1. 🧠 GESTIÓN DE IDIOMAS
+- En el popup principal de la extensión (el que aparece al hacer clic en el ícono de la extensión en el navegador), debe mostrar dos botones con iconos de las banderas (de los iconos aclaro más adelante): 🇺🇸 para Inglés y 🇮🇹 para Italiano
+- Solo uno puede estar activo. De esta forma el idioma activo define dónde se guardan las palabras en `localStorage`. Es decir, si al abrir la extensión en su popup principal elijo el botón con la bandera de Italia, las palabras que ahora en mas marque como “conocidas” se guardaran en la base de datos del idioma italiano (lo mismo y a la inversa sucederá con la bandera inglés y su base de datos en inglés)
+1. 🔘 INTERRUPTOR ON/OFF: En el mismo popup incluir un interruptor ON/OFF para desactivar temporalmente la extensión sin desinstalarla. Cuando está OFF, la extensión debe dejar de subrayar y de escuchar interacciones.
+2. 📁 PERSISTENCIA Y CÓDIGO LIMPIO
+- Organiza el código en los siguientes archivos:
+    - `manifest.json`
+    - `content.js` → Detección de subtítulos y manipulación del DOM
+    - `background.js` → Si es necesario
+    - `popup.html`, `popup.js`, `popup.css` → Interfaz del popup
+    - `storage.js` → Para abstraer el manejo del localStorage por idioma
+1. 🎨 ESTILO VISUAL
+- El fondo del popup debe ser `#030112`.
+- Usar una estética moderna estilo "modo oscuro espacial".
+- Colores sugeridos: `#697499`, `#f8c80e`, `#d1f5f0`, `#ef7809` para botones, acentos, texto, etc.
+- Las banderas deben estar en dos versiones: color (activo) y blanco y negro (inactivo). Los iconos de bandera los pondré yo posteriormente de forma manual con los nombres: “flag-it” (Italia); “flag-en” (Inglés). Para las versiones blanco y negro los nombres serán: “flag-it-off” (Italia); “flag-en-off” (Inglés). Las imágenes de estos íconos serán en formato “png”. De esta forma el diseño debe reflejar cuál idioma está seleccionado visualmente.
+1. 📜 MOSTRAR PALABRAS GUARDADAS
+- En el popup, debajo de los botones, debe mostrarse la lista de palabras guardadas para el idioma activo.
+- Debe haber 2 solapas o pestañas por idiomas inglés y italiano, donde muestre de forma enlistada las palabras guardadas en dicho idioma. (es decir la de las base de datos de dicho idioma). Cada uno en su respectiva solapa.
+- Debe permitir eliminar cada palabra (ícono de tacho o botón "X"). Y un botón en general por solapa de “Borrar todo” para borrar todas las palabras de esa solapa o pestaña.
+
+DETALLES FINALES
+
+- La extensión debe funcionar correctamente tanto en sitios como YouTube como sobre subtítulos renderizados por ASB Player en otras plataformas (como Jellyfin).
+- No hace falta manejar archivos `.srt` directamente, porque ASB ya los convierte en subtítulos renderizados en el DOM.
+
+IMPORTANTE:
+
+- Todo debe funcionar sin conexión a internet.
+- La extensión no debe afectar el rendimiento del sitio.
+- Usar `MutationObserver` o intervalos para detectar cambios dinámicos de subtítulos.
+
+Objetivo: Tener una extensión funcional, visualmente cuidada y útil para aprendizaje de idiomas con subtítulos. 
+
+Muchas Gracias

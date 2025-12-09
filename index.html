@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SubSpace Minker V1 - Browser Extension</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+            color: #333;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .extension-info {
+            background: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .feature-list {
+            list-style: none;
+            padding: 0;
+        }
+        .feature-list li {
+            padding: 10px 0;
+            border-bottom: 1px solid #eee;
+        }
+        .feature-list li:before {
+            content: "✓";
+            color: #27ae60;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        .install-instructions {
+            background: #3498db;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .file-tree {
+            background: #2c3e50;
+            color: white;
+            padding: 15px;
+            border-radius: 5px;
+            font-family: monospace;
+            white-space: pre-line;
+        }
+        .download-link {
+            display: inline-block;
+            background: #e74c3c;
+            color: white;
+            padding: 15px 30px;
+            text-decoration: none;
+            border-radius: 5px;
+            margin: 10px 5px;
+            font-weight: bold;
+        }
+        .download-link:hover {
+            background: #c0392b;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>SubSpace Minker V1</h1>
+        <p style="text-align: center; font-size: 18px; color: #7f8c8d;">
+            Browser extension for language learners to manage unknown words in ASB Player subtitles
+        </p>
+
+        <div class="extension-info">
+            <h2>Features</h2>
+            <ul class="feature-list">
+                <li>Automatically detects and highlights unknown words in subtitles</li>
+                <li>Supports English and Italian languages</li>
+                <li>Right-click context menu to mark words as known or ignored</li>
+                <li><strong>NEW:</strong> Shift + hover over words to quickly mark them as known</li>
+                <li>Save and manage your vocabulary lists</li>
+                <li>Works with ASB Player subtitle elements</li>
+                <li>Toggle extension on/off as needed</li>
+            </ul>
+        </div>
+
+        <div class="install-instructions">
+            <h2>How to Use</h2>
+            <div style="background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px; margin: 10px 0;">
+                <h3 style="margin-top: 0; color: #f8c80e;">Quick Toggle Words (NEW)</h3>
+                <p style="margin: 5px 0;"><strong>Shift + Hover:</strong> Hold Shift and hover over any word for instant action:</p>
+                <ul style="margin: 5px 0; padding-left: 20px; font-size: 14px;">
+                    <li>Unknown words → Mark as Known (green flash)</li>
+                    <li>Known words → Mark as Unknown (yellow flash)</li>
+                </ul>
+                <p style="margin: 5px 0; font-size: 14px; opacity: 0.9;">Works instantly without needing to hold Shift down!</p>
+            </div>
+            <div style="background: rgba(255,255,255,0.1); padding: 15px; border-radius: 8px; margin: 10px 0;">
+                <h3 style="margin-top: 0; color: #f8c80e;">Traditional Method</h3>
+                <p style="margin: 5px 0;"><strong>Right-click:</strong> Right-click any highlighted word to see options: Known, Ignored, or Unknown</p>
+            </div>
+        </div>
+
+        <div class="install-instructions">
+            <h2>Installation Instructions</h2>
+            <ol>
+                <li>Download all extension files from this server</li>
+                <li>Open Chrome and go to <code>chrome://extensions/</code></li>
+                <li>Enable "Developer mode" in the top right</li>
+                <li>Click "Load unpacked" and select the folder containing the extension files</li>
+                <li>The SubSpace Minker V1 extension should now appear in your extensions list</li>
+            </ol>
+        </div>
+
+        <div class="extension-info">
+            <h2>Extension Files</h2>
+            <div class="file-tree">Extension Structure:
+├── manifest.json          (Extension configuration)
+├── background.js          (Background service worker)
+├── content.js             (Content script for subtitle processing)
+├── popup.html             (Extension popup interface)
+├── popup.css              (Popup styling)
+├── popup.js               (Popup functionality)
+├── storage.js             (Data storage management)
+├── icons/                 (Extension icons)
+│   ├── icon16.png
+│   ├── icon48.png
+│   └── icon128.png
+└── assets/                (Language flag assets)
+    ├── flag-en.png
+    ├── flag-en-off.png
+    ├── flag-it.png
+    └── flag-it-off.png</div>
+        </div>
+
+        <div style="text-align: center; margin-top: 30px;">
+            <h2>Download Extension Files</h2>
+            <a href="/manifest.json" class="download-link" target="_blank">manifest.json</a>
+            <a href="/background.js" class="download-link" target="_blank">background.js</a>
+            <a href="/content.js" class="download-link" target="_blank">content.js</a>
+            <a href="/popup.html" class="download-link" target="_blank">popup.html</a>
+            <a href="/popup.css" class="download-link" target="_blank">popup.css</a>
+            <a href="/popup.js" class="download-link" target="_blank">popup.js</a>
+            <a href="/storage.js" class="download-link" target="_blank">storage.js</a>
+        </div>
+
+        <div style="text-align: center; margin-top: 20px;">
+            <p><em>Note: You can also download the entire extension folder by using your browser's save functionality or by copying all files to a local directory.</em></p>
+        </div>
+    </div>
+</body>
+</html>
